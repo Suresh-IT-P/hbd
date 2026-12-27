@@ -8,7 +8,8 @@
   'use strict';
   var VB_W = 120, VB_H = 300, BULB_Y = 74 / 300; /* the art's viewBox and where the bulb sits in it */
   var lamp, glow, bulb, lit, dir, title, playbill, credit, replay, read, reply, relight;
-  var spot = null, on = false, WAIT = 'curtain-wait', UNLIT = 0.35, gaffers;
+  var promiseEl, pEyebrow, pQ, pSub, pBtns, pYes, pNo, pNote, pRes, pResTitle, pResBody, pResSign, heartsEl, actsEl;
+  var spot = null, on = false, WAIT = 'curtain-wait', UNLIT = 0.35, gaffers, answered = false, noCount = 0;
   var LAND = '(orientation: landscape) and (max-height: 500px)';
 
   function U() { return BDAY.util; }
@@ -68,9 +69,19 @@
       /* every part that will be on screen at 4.4 s: the lines that have words, the controls on offer */
       Array.prototype.forEach.call(c.querySelectorAll('[data-part]'), function (n) {
         var p = n.getAttribute('data-part');
-        var shown = p === 'text' ? !!n.textContent : p === 'read' ? offers(read) : true;
+        var shown = p === 'text' ? !!n.textContent
+          : p === 'read' ? (answered && offers(read))
+          : p === 'promise' ? true
+          : p === 'ctl' ? answered
+          : true;
         if (shown) n.removeAttribute('hidden'); else n.setAttribute('hidden', '');
       });
+      var pr = c.querySelector('.curtain-promise');
+      if (pr) {
+        var qb = pr.querySelector('.curtain-promise__ask'), rb = pr.querySelector('.curtain-promise__res');
+        if (qb) qb.hidden = answered;
+        if (rb) rb.hidden = !answered;
+      }
       var b = c.getBoundingClientRect(), first = c.querySelector('[data-part]:not([hidden])');
       r = { top: b.top, left: b.left, width: b.width, first: first ? first.getBoundingClientRect().top : b.top };
     } catch (err) { U().fault('scene:curtain', err); }
@@ -144,14 +155,129 @@
     '<path d="M56 98 L55 72 M64 98 L65 72" class="curtain-wire" stroke-width=".8" fill="none"/>' +
     '<path d="M54 71 C56 62 58 62 60 71 C62 62 64 62 66 71" class="curtain-filament" stroke-width="1.6" fill="none" stroke-linecap="round"/></g>';
 
+  function clearHearts() {
+    if (!heartsEl) return;
+    while (heartsEl.firstChild) heartsEl.removeChild(heartsEl.firstChild);
+  }
+  function launchHearts(ctx) {
+    if (!heartsEl || ctx.reduced) return;
+    clearHearts();
+    var rnd = U().rng(Math.floor(Date.now() % 100000) || 19), glyphs = ['❤️', '💗', '💖', '🤍', '✨'];
+    for (var i = 0; i < 22; i++) {
+      var left = (6 + rnd() * 88).toFixed(1) + '%';
+      var delay = (rnd() * 2.4).toFixed(2) + 's';
+      var dur = (4.2 + rnd() * 2.6).toFixed(2) + 's';
+      var size = (14 + rnd() * 14).toFixed(0) + 'px';
+      var drift = ((rnd() - 0.5) * 70).toFixed(0) + 'px';
+      var h = U().el('span', {
+        class: 'curtain-heart',
+        text: glyphs[i % glyphs.length],
+        style: { left: left, fontSize: size, animationDelay: delay, animationDuration: dur, '--h-drift': drift }
+      });
+      heartsEl.appendChild(h);
+    }
+  }
+  function resetPromise() {
+    answered = false; noCount = 0;
+    clearHearts();
+    if (!promiseEl) return;
+    promiseEl.classList.remove('is-yes', 'is-gentle');
+    promiseEl.setAttribute('hidden', '');
+    still(promiseEl); promiseEl.style.opacity = '';
+    if (pEyebrow) pEyebrow.hidden = false;
+    if (pQ) pQ.hidden = false;
+    if (pSub) pSub.hidden = false;
+    if (pBtns) pBtns.hidden = false;
+    if (pNote) { pNote.textContent = ''; pNote.setAttribute('hidden', ''); }
+    if (pRes) pRes.setAttribute('hidden', '');
+    if (pResTitle) pResTitle.hidden = false;
+    if (pResBody) pResBody.hidden = false;
+    if (pResSign) pResSign.hidden = false;
+    if (pYes) pYes.classList.remove('is-pulse');
+  }
+  function populatePromise() {
+    if (!promiseEl) return;
+    BDAY.ui.text(pEyebrow, 'curtain.promiseEyebrow');
+    BDAY.ui.text(pQ, 'curtain.promiseQuestion');
+    BDAY.ui.text(pSub, 'curtain.promiseSub');
+    BDAY.ui.label(pYes, 'curtain.promiseYes');
+    BDAY.ui.label(pNo, 'curtain.promiseNo');
+    if (pNote) { pNote.textContent = ''; pNote.setAttribute('hidden', ''); }
+    var askWrap = promiseEl.querySelector('.curtain-promise__ask');
+    if (askWrap) askWrap.hidden = false;
+    if (pRes) pRes.hidden = true;
+  }
+  function showWaysForward() {
+    if (actsEl) actsEl.removeAttribute('hidden');
+    [read, reply, relight].forEach(function (b) { if (b && offers(b)) reveal(b); });
+    reveal(replay, { focus: true });
+  }
+  function handleYes(ctx) {
+    if (answered) return;
+    answered = true;
+    BDAY.sfx.play('pop');
+    promiseEl.classList.add('is-yes');
+    var askWrap = promiseEl.querySelector('.curtain-promise__ask');
+    if (askWrap) askWrap.hidden = true;
+    if (pResTitle) pResTitle.hidden = false;
+    if (pResBody) pResBody.hidden = false;
+    if (pResSign) pResSign.hidden = false;
+    BDAY.ui.text(pResTitle, 'curtain.promiseYesTitle');
+    BDAY.ui.text(pResBody, 'curtain.promiseYesBody');
+    BDAY.ui.text(pResSign, 'curtain.promiseYesSign');
+    pRes.removeAttribute('hidden');
+    BDAY.ui.show(pRes, { rise: !ctx.reduced });
+    BDAY.ui.say(spoken([pResTitle.textContent, pResBody.textContent, pResSign.textContent]));
+    /* warm romantic glow + confetti + gentle floating hearts */
+    BDAY.room.set({ moon: 0.25, warm: 0.55, festoon: 0.45, spill: 0.45, spot: 0.7 }, { ms: ctx.reduced ? 200 : 1200 });
+    if (!ctx.reduced) {
+      BDAY.fx.confetti({ origin: 'bottom', power: 0.85, count: 60 });
+      launchHearts(ctx);
+    }
+    showWaysForward();
+    layout(ctx);
+  }
+  function handleNo(ctx) {
+    if (answered) return;
+    noCount++;
+    if (noCount === 1) {
+      if (pNote) {
+        BDAY.ui.text(pNote, 'curtain.promiseNoFirst', null, { say: true });
+        BDAY.ui.show(pNote, { rise: !ctx.reduced });
+      }
+      if (pYes && !ctx.reduced) {
+        pYes.classList.remove('is-pulse');
+        void pYes.offsetWidth;
+        pYes.classList.add('is-pulse');
+      }
+      layout(ctx);
+      return;
+    }
+    answered = true;
+    promiseEl.classList.add('is-gentle');
+    var askWrap = promiseEl.querySelector('.curtain-promise__ask');
+    if (askWrap) askWrap.hidden = true;
+    if (pResTitle) { pResTitle.textContent = ''; pResTitle.hidden = true; }
+    if (pResSign) { pResSign.textContent = ''; pResSign.hidden = true; }
+    if (pResBody) {
+      BDAY.ui.text(pResBody, 'curtain.promiseNoFinal', null, { say: true });
+      pResBody.removeAttribute('hidden');
+    }
+    pRes.removeAttribute('hidden');
+    BDAY.ui.show(pRes, { rise: !ctx.reduced });
+    showWaysForward();
+    layout(ctx);
+  }
   function lampOff() {
     on = false;
     [lamp, glow, bulb, lit].forEach(function (n) { still(n); n.style.opacity = '0'; });
   }
   function quiet() {
     lampOff();
+    resetPromise();
     [dir, title, playbill, credit].forEach(function (n) { still(n); n.style.opacity = ''; n.classList.add(WAIT); });
     title.style.fontSize = '';
+    if (actsEl) actsEl.setAttribute('hidden', '');
     controls().forEach(function (n) { still(n); n.style.opacity = ''; n.setAttribute('hidden', ''); });
   }
   /* a line of the bill: it has held its place since the start; now it fades in (and rises 6 px, not under
@@ -174,6 +300,8 @@
       glow = lamp.querySelector('.curtain-glow');
       bulb = lamp.querySelector('.curtain-bulb');
       lit = lamp.querySelector('.curtain-lit');
+      heartsEl = el('div', { class: 'curtain-hearts', 'aria-hidden': 'true' });
+      root.appendChild(heartsEl);
       root.appendChild(lamp);
 
       dir = el('p', { class: 'direction', 'data-part': 'text', hidden: true });
@@ -181,6 +309,26 @@
       playbill = el('p', { class: 'label curtain-playbill', 'data-part': 'text', hidden: true });
       credit = el('p', { class: 'note', 'data-part': 'text', hidden: true });
       var bill = el('div', { class: 'curtain-bill' }, dir, title, playbill, credit);
+
+      /* romantic lifelong bond prompt */
+      pEyebrow = el('p', { class: 'label curtain-promise__eyebrow' });
+      pQ = el('p', { class: 'caption curtain-promise__q' });
+      pSub = el('p', { class: 'note curtain-promise__sub' });
+      pYes = ui.tape('curtain.promiseYes', 'bond-yes', { hidden: false });
+      pNo = ui.ghost('curtain.promiseNo', 'bond-no', { hidden: false });
+      pYes.classList.add('curtain-promise__yes');
+      pNo.classList.add('curtain-promise__no');
+      pBtns = el('div', { class: 'curtain-promise__btns' }, pYes, pNo);
+      pNote = el('p', { class: 'note curtain-promise__note', role: 'status', 'aria-live': 'polite', hidden: true });
+      var askWrap = el('div', { class: 'curtain-promise__ask' }, pEyebrow, pQ, pSub, pBtns, pNote);
+
+      pResTitle = el('p', { class: 'caption curtain-promise__res-title' });
+      pResBody = el('p', { class: 'line curtain-promise__res-body' });
+      pResSign = el('p', { class: 'direction curtain-promise__res-sign' });
+      pRes = el('div', { class: 'curtain-promise__res', hidden: true }, pResTitle, pResBody, pResSign);
+
+      promiseEl = el('div', { class: 'curtain-promise', 'data-part': 'promise', hidden: true }, askWrap, pRes);
+
       replay = ui.tape('curtain.replay', 'replay');
       read = ui.tape('card.readAll', 'read-all', { variant: 'gaffer' });
       reply = c.replyLink ? ui.linkTape(c.from ? 'curtain.reply' : 'curtain.replyNoName', c.replyLink, 'reply') : null;
@@ -188,9 +336,12 @@
       controls().forEach(function (b) { b.setAttribute('data-part', b === read ? 'read' : 'ctl'); });
       /* the gaffer row leaves the layout when it has nothing to hold (no cards and no reply link) */
       gaffers = el('div', { class: 'dock__row curtain-gaffers', hidden: !(offers(read) || reply) }, read, reply);
-      var acts = el('div', { class: 'curtain-acts' }, el('div', { class: 'dock__row' }, replay), gaffers, relight);
+      actsEl = el('div', { class: 'curtain-acts', hidden: true }, el('div', { class: 'dock__row' }, replay), gaffers, relight);
+      var sideWrap = el('div', { class: 'curtain-side' }, promiseEl, actsEl);
       ctx.dock.appendChild(bill);
-      ctx.dock.appendChild(acts);
+      ctx.dock.appendChild(sideWrap);
+      ctx.action('bond-yes', function () { handleYes(ctx); });
+      ctx.action('bond-no', function () { handleNo(ctx); });
       ctx.action('replay', function () { BDAY.director.replay(); });
       ctx.action('relight', function () { BDAY.director.relight(); });
     },
@@ -198,6 +349,7 @@
       var rd = ctx.reduced;
       quiet();
       words();
+      populatePromise();
       layout(ctx);
       /* t = 0: everything goes out except the moon */
       if (BDAY.sign && typeof BDAY.sign.off === 'function') {
@@ -241,10 +393,17 @@
       });
       ctx.at(4400, function () {
         ctx.phase('ghost');
-        [read, reply, relight].forEach(function (b) { if (b && offers(b)) reveal(b); });
-        reveal(replay, { focus: true });
+        if (promiseEl) {
+          BDAY.ui.show(promiseEl, { rise: !rd });
+          if (pYes) { try { pYes.focus({ preventScroll: true }); } catch (e) {} }
+          BDAY.ui.say(spoken([pEyebrow.textContent, pQ.textContent]));
+          layout(ctx);
+        } else {
+          showWaysForward();
+        }
       });
     },
+    exit: function () { clearHearts(); },
     resize: function (ctx) { layout(ctx); },
     reset: function (ctx) {
       quiet();

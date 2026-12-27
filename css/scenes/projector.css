@@ -3,19 +3,19 @@
    on one baseline above a beam of constant length, and fades frames, beam and lens (opacity only).
    Keystone, vignette, sepia and glows are static. */
 .scene--projector{
-  --proj-top:calc(var(--chrome-h) + var(--sp-7));                 /* clears the string lights on phones */
-  --proj-keystone:perspective(900px) rotateX(3deg);               /* the 3° keystone, hinged on the baseline */
+  --proj-top:calc(var(--chrome-h) + var(--sp-2));                 /* maximizes photo viewing space below chrome */
+  --proj-keystone:perspective(900px) rotateX(2deg);               /* subtle 2° keystone, keeps tall images sharp */
   --proj-glow:0 0 var(--sp-7) rgba(var(--rgb-tungsten), .16), 0 0 0 1px rgba(var(--rgb-wick), .06);
   /* the lamp's warm falloff, multiplied onto the slide like the style tile's: tungsten over midnight composites to a
      warm brown, so the edges lose blue before red (about 74 % / 64 % / 53 % of R / G / B at the corners) */
-  --proj-vignette:radial-gradient(ellipse at center, transparent 55%, rgba(var(--rgb-tungsten), .35) 100%),
-    radial-gradient(ellipse at center, transparent 55%, rgba(var(--rgb-midnight), .42) 100%);
+  --proj-vignette:radial-gradient(ellipse at center, transparent 58%, rgba(var(--rgb-tungsten), .28) 100%),
+    radial-gradient(ellipse at center, transparent 58%, rgba(var(--rgb-midnight), .34) 100%);
   --proj-falloff:radial-gradient(ellipse at center, transparent 55%, rgba(var(--rgb-midnight), .35) 100%); /* plain blend, for light on the wall */
   --proj-black:linear-gradient(rgba(var(--rgb-wick), .045), rgba(var(--rgb-wick), .045)), var(--c-midnight); /* the projector's black level */
   --proj-sepia:sepia(.03);
 }
-@media (min-width:760px){ .scene--projector{--proj-top:calc(var(--chrome-h) + var(--sp-8) + var(--sp-3))} }
-@media (orientation:landscape) and (max-height:500px){ .scene--projector{--proj-top:calc(var(--chrome-h) + var(--sp-8))} }
+@media (min-width:760px){ .scene--projector{--proj-top:calc(var(--chrome-h) + var(--sp-3))} }
+@media (orientation:landscape) and (max-height:500px){ .scene--projector{--proj-top:calc(var(--chrome-h) + var(--sp-2))} }
 
 .proj-wall{position:absolute;top:calc(env(safe-area-inset-top) + var(--proj-top));bottom:var(--proj-dock, var(--dock-h));
   left:calc(var(--gutter) + env(safe-area-inset-left));right:var(--proj-side, calc(var(--gutter) + env(safe-area-inset-right)))}
@@ -28,6 +28,99 @@
 .proj-frame::after{content:"";position:absolute;inset:0;background:var(--proj-vignette);mix-blend-mode:multiply;pointer-events:none}
 .proj-frame--title::after{background:var(--proj-falloff);mix-blend-mode:normal}
 .proj-photo{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:contain;filter:var(--proj-sepia)}
+.proj-media{position:absolute;inset:0;transform-origin:50% 45%;will-change:transform}
+.proj-frame[data-rotate="90"] .proj-photo,
+.proj-frame[data-rotate="-90"] .proj-photo{inset:auto;left:50%;top:50%;object-fit:contain}
+.proj-frame[data-rotate="90"] .proj-photo{transform:translate(-50%, -50%) rotate(90deg)}
+.proj-frame[data-rotate="-90"] .proj-photo{transform:translate(-50%, -50%) rotate(-90deg)}
+.proj-frame[data-rotate="180"] .proj-photo{transform:rotate(180deg)}
+
+/* ---- per-photo memory looks & gentle motion (matched to each photo's mood) ---- */
+.proj-frame[data-look="warm-glow"]{
+  box-shadow:0 0 var(--sp-7) rgba(var(--rgb-tungsten), .24), 0 0 0 1px rgba(var(--rgb-wick), .1);
+}
+.proj-frame[data-look="warm-glow"] .proj-photo{filter:sepia(.08) saturate(1.08) brightness(1.03) contrast(1.03)}
+.proj-frame[data-look="warm-glow"].is-live .proj-media{animation:proj-kb-in calc(8000ms * var(--t-scale)) var(--ease-out) both}
+
+.proj-frame[data-look="golden-portrait"]{
+  box-shadow:0 0 64px rgba(var(--rgb-tungsten), .34), 0 0 0 1.5px rgba(var(--rgb-wick), .18);
+}
+.proj-frame[data-look="golden-portrait"] .proj-photo{filter:sepia(.05) saturate(1.07) brightness(1.05) contrast(1.04)}
+.proj-frame[data-look="golden-portrait"].is-live .proj-media{animation:proj-kb-breathe calc(9000ms * var(--t-scale)) var(--ease-inout) infinite}
+
+.proj-frame[data-look="moonlight"]{
+  box-shadow:0 0 var(--sp-7) rgba(var(--rgb-moon), .28), 0 0 0 1px rgba(var(--rgb-moon), .2);
+}
+.proj-frame[data-look="moonlight"] .proj-photo{filter:contrast(1.09) brightness(1.09) saturate(1.02)}
+.proj-frame[data-look="moonlight"].is-live .proj-media{animation:proj-kb-drift calc(8500ms * var(--t-scale)) var(--ease-out) both}
+
+.proj-frame[data-look="streetlight"]{
+  box-shadow:0 0 58px rgba(var(--rgb-tungsten), .30), 0 0 24px rgba(var(--rgb-moon), .14), 0 0 0 1px rgba(var(--rgb-wick), .1);
+}
+.proj-frame[data-look="streetlight"] .proj-photo{filter:contrast(1.1) brightness(1.1) saturate(1.06) sepia(.05)}
+.proj-frame[data-look="streetlight"].is-live .proj-media{animation:proj-kb-in calc(8000ms * var(--t-scale)) var(--ease-out) both}
+
+.proj-frame[data-look="dreamy-night"]{
+  box-shadow:0 0 56px rgba(var(--rgb-moon), .24), 0 0 28px rgba(var(--rgb-tungsten), .14), 0 0 0 1px rgba(var(--rgb-wick), .08);
+}
+.proj-frame[data-look="dreamy-night"] .proj-photo{filter:brightness(1.08) contrast(1.06) saturate(1.08) sepia(.06)}
+.proj-frame[data-look="dreamy-night"].is-live .proj-media{animation:proj-kb-out calc(8500ms * var(--t-scale)) var(--ease-out) both}
+
+.proj-frame[data-look="cinema-night"]{
+  box-shadow:0 0 var(--sp-7) rgba(var(--rgb-moon), .24), 0 0 0 1px rgba(var(--rgb-wick), .09);
+}
+.proj-frame[data-look="cinema-night"] .proj-photo{filter:contrast(1.12) brightness(1.08) saturate(1.03)}
+.proj-frame[data-look="cinema-night"].is-live .proj-media{animation:proj-kb-pan calc(9000ms * var(--t-scale)) var(--ease-out) both}
+
+.proj-frame[data-look="warm-night"]{
+  box-shadow:0 0 var(--sp-7) rgba(var(--rgb-tungsten), .22), 0 0 0 1px rgba(var(--rgb-wick), .1);
+}
+.proj-frame[data-look="warm-night"] .proj-photo{filter:contrast(1.08) brightness(1.08) saturate(1.06) sepia(.04)}
+.proj-frame[data-look="warm-night"].is-live .proj-media{animation:proj-kb-in calc(8000ms * var(--t-scale)) var(--ease-out) both}
+
+.proj-frame[data-look="soft-morning"]{
+  box-shadow:0 0 54px rgba(var(--rgb-wick), .2), 0 0 0 1px rgba(var(--rgb-wick), .12);
+}
+.proj-frame[data-look="soft-morning"] .proj-photo{filter:brightness(1.04) contrast(1.03) saturate(1.06)}
+.proj-frame[data-look="soft-morning"].is-live .proj-media{animation:proj-kb-in calc(8500ms * var(--t-scale)) var(--ease-out) both}
+
+.proj-frame[data-look="vintage-film"]{
+  box-shadow:0 0 52px rgba(var(--rgb-tungsten), .26), 0 0 0 1px rgba(var(--rgb-tungsten), .22);
+}
+.proj-frame[data-look="vintage-film"] .proj-photo{filter:sepia(.16) contrast(1.08) saturate(.94) brightness(1.03)}
+.proj-frame[data-look="vintage-film"].is-live .proj-media{animation:proj-kb-out calc(9000ms * var(--t-scale)) var(--ease-out) both, proj-film-flicker calc(3600ms * var(--t-scale)) steps(2,end) infinite}
+
+.proj-frame[data-look="rose-dream"]{
+  box-shadow:0 0 60px rgba(232, 87, 123, .28), 0 0 24px rgba(var(--rgb-tungsten), .14), 0 0 0 1px rgba(232, 87, 123, .26);
+}
+.proj-frame[data-look="rose-dream"] .proj-photo{filter:saturate(1.1) brightness(1.05) contrast(1.02)}
+.proj-frame[data-look="rose-dream"].is-live .proj-media{animation:proj-kb-breathe calc(8500ms * var(--t-scale)) var(--ease-inout) infinite}
+
+.proj-frame[data-look="playful-pop"]{
+  box-shadow:0 0 52px rgba(var(--rgb-tungsten), .26), 0 0 0 1px rgba(var(--rgb-wick), .14);
+}
+.proj-frame[data-look="playful-pop"] .proj-photo{filter:saturate(1.12) contrast(1.05) brightness(1.03)}
+.proj-frame[data-look="playful-pop"].is-live .proj-media{animation:proj-pop-in calc(650ms * var(--t-scale)) var(--ease-spring) both}
+
+/* screenshots & letters stay razor-sharp: no sepia, no dark vignette, no zoom blur */
+.proj-frame[data-look="letter-crisp"]{
+  background:var(--proj-black);
+  box-shadow:0 0 46px rgba(232, 87, 123, .24), 0 0 18px rgba(var(--rgb-wick), .18), 0 0 0 1px rgba(232, 87, 123, .28);
+}
+.proj-frame[data-look="letter-crisp"]::after{background:none;mix-blend-mode:normal}
+.proj-frame[data-look="letter-crisp"] .proj-photo{filter:none}
+
+@keyframes proj-kb-in{from{transform:scale(1)}to{transform:scale(1.05)}}
+@keyframes proj-kb-out{from{transform:scale(1.055)}to{transform:scale(1)}}
+@keyframes proj-kb-drift{from{transform:scale(1.03) translateX(-1%)}to{transform:scale(1.06) translateX(1%)}}
+@keyframes proj-kb-pan{from{transform:scale(1.04) translateX(1.2%)}to{transform:scale(1.04) translateX(-1.2%)}}
+@keyframes proj-kb-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+@keyframes proj-pop-in{0%{transform:scale(.96) rotate(-1.5deg)}60%{transform:scale(1.02) rotate(.6deg)}100%{transform:scale(1) rotate(0deg)}}
+@keyframes proj-film-flicker{0%,100%{opacity:1}50%{opacity:.95}}
+
+@media (prefers-reduced-motion:reduce){
+  .proj-frame.is-live .proj-media{animation:none !important;transform:none}
+}
 
 /* slide 0: STARRING, her portrait (≤ 56 % of the frame), her name, like an opening credit. It is light on the wall,
    no mat and no ring: the lamp's warm hot spot behind the portrait, falling off to tungsten at the edges, and its
@@ -38,7 +131,8 @@
   background:radial-gradient(ellipse 72% 66% at 50% 46%, rgba(var(--rgb-wick), .32), rgba(var(--rgb-wick), .2) 45%, rgba(var(--rgb-tungsten), .15) 80%, rgba(var(--rgb-tungsten), .13) 100%);
   box-shadow:0 0 var(--sp-7) rgba(var(--rgb-tungsten), .24)}
 .proj-frame--title .proj-star{color:var(--c-wick)}
-.proj-portrait{flex:0 1 auto;min-height:0;width:auto;height:auto;max-width:78%;max-height:56%;object-fit:contain;filter:var(--proj-sepia)}
+.proj-portrait{flex:0 1 auto;min-height:0;width:auto;height:auto;max-width:78%;max-height:56%;object-fit:contain;border-radius:var(--r-card);
+  box-shadow:0 0 28px rgba(var(--rgb-tungsten), .28);filter:saturate(1.06) brightness(1.04)}
 .proj-name{max-width:100%;font:700 var(--step-2)/1.12 var(--font-script);letter-spacing:var(--track-caps);text-transform:uppercase;
   color:var(--c-wick);text-align:center;text-wrap:balance;overflow-wrap:anywhere}
 .proj-frame--bare .proj-name{font-size:var(--step-3)}   /* no portrait: the name is the picture */
@@ -63,9 +157,41 @@
 .proj-rim{fill:none;stroke:rgba(var(--rgb-tungsten), .5)}
 .proj-pilot{fill:var(--c-tungsten)}
 
-/* ---- the dock: a caption steps down one size before it wraps past three lines (never cut) ---- */
-.scene-ui--projector .proj-caption{width:100%}
-.scene-ui--projector .proj-caption.proj-caption--step{font-size:var(--step-0)}
+/* ---- the dock: compact meta line (date + counter + full view), Tanglish caption, slim progress bar ---- */
+.scene-ui--projector .dock{gap:var(--sp-2);padding-bottom:max(var(--sp-3), calc(env(safe-area-inset-bottom) + var(--sp-2)))}
+.scene-ui--projector .proj-meta{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 var(--sp-3);
+  max-width:min(100%, 46rem);
+}
+.scene-ui--projector .proj-date{color:var(--c-tungsten);max-width:100%;text-align:center}
+.scene-ui--projector .proj-zoom-btn{
+  min-height:30px;padding:.15em .45em;font-size:var(--step--2);color:var(--c-tungsten);
+  text-decoration-color:rgba(var(--rgb-tungsten), .55);
+}
+.scene-ui--projector .proj-caption{width:100%;max-width:44rem;font-size:var(--step-0);line-height:1.25}
+.scene-ui--projector .proj-caption.proj-caption--step{font-size:var(--step--1)}
+.scene-ui--projector .proj-progress{
+  width:min(100%, 240px);height:2px;border-radius:var(--r-round);overflow:hidden;
+  background:rgba(var(--rgb-wick), .16);
+}
+.proj-progress__fill{
+  display:block;width:100%;height:100%;transform-origin:0 50%;transform:scaleX(0);
+  background:var(--c-tungsten);transition:transform var(--t-base) var(--ease-out);
+}
+@media (prefers-reduced-motion:reduce){ .proj-progress__fill{transition:none} }
+
+/* ---- full-screen zoom overlay ("Perusa paaru") ---- */
+.overlay--photo-zoom{
+  padding:var(--sp-3) var(--sp-3) max(var(--sp-4), env(safe-area-inset-bottom));
+  background:rgba(var(--rgb-midnight), .96);overflow:auto;
+}
+.proj-zoom__wrap{
+  min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-2);
+}
+.proj-zoom__close{align-self:flex-end;color:var(--c-wick)}
+.proj-zoom__stage{display:flex;align-items:center;justify-content:center;flex:1 1 auto;width:100%;overflow:auto}
+.proj-zoom__img{max-width:none;border-radius:var(--r-paper);box-shadow:var(--sh-card);object-fit:contain}
+.proj-zoom__cap{max-width:var(--measure);font-size:var(--step-0);color:var(--c-wick)}
 
 /* the controls: a grid whose tracks projector.js fixes for the whole visit (--proj-cols / --proj-rows), so the tape
    keeps its exact place on every slide and Back and Skip keep their room while they are hidden */
@@ -76,3 +202,55 @@
 .scene-ui--projector .proj-row--under > .tape{grid-area:1 / 1 / 2 / 4}
 .scene-ui--projector .proj-row--under .proj-aside{grid-area:2 / 1 / 3 / 4;justify-self:center;flex-wrap:wrap;justify-content:center}
 .scene-ui--projector .proj-row--measure{display:flex;flex-wrap:wrap;justify-content:center}
+
+/* ---- passcode gate for scene 3 (sits in ui-layer, opts into pointer events) ---- */
+.scene-ui--projector .proj-lock{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  padding:calc(var(--chrome-h) + env(safe-area-inset-top) + var(--sp-4)) calc(var(--gutter) + env(safe-area-inset-right)) calc(var(--sp-5) + env(safe-area-inset-bottom)) calc(var(--gutter) + env(safe-area-inset-left));
+  pointer-events:auto;
+}
+.proj-lock__form{
+  width:min(100%, 340px);display:flex;flex-direction:column;align-items:center;gap:var(--sp-4);
+  padding:var(--sp-6) var(--sp-5);border-radius:var(--r-card);text-align:center;
+  background:rgba(var(--rgb-midnight), .86);
+  border:1px solid rgba(var(--rgb-tungsten), .28);
+  box-shadow:var(--sh-card), var(--glow-lamp);
+}
+.proj-lock__label{color:var(--c-wick);text-wrap:balance}
+.proj-lock__field{position:relative;display:inline-flex;align-items:center;justify-content:center}
+.proj-lock__slots{display:flex;gap:var(--sp-3);pointer-events:none}
+.proj-lock__slot{
+  width:46px;height:54px;border-radius:var(--r-paper);display:flex;align-items:center;justify-content:center;
+  border:1.5px solid rgba(var(--rgb-wick), .32);background:rgba(var(--rgb-midnight), .65);
+  transition:border-color var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out);
+}
+.proj-lock__slot::after{
+  content:"";width:12px;height:12px;border-radius:50%;background:var(--c-tungsten);
+  opacity:0;transform:scale(.4);transition:opacity var(--t-fast) var(--ease-out), transform var(--t-fast) var(--ease-out);
+}
+.proj-lock__slot.is-filled::after{opacity:1;transform:scale(1)}
+.proj-lock__slot.is-active{border-color:var(--c-tungsten);box-shadow:0 0 12px rgba(var(--rgb-tungsten), .28)}
+.proj-lock__input{
+  position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:var(--r-paper);
+  background:transparent;color:transparent;caret-color:transparent;text-align:center;font-size:16px;
+  cursor:text;pointer-events:auto;-webkit-appearance:none;appearance:none;
+}
+.proj-lock__input:focus-visible{outline:var(--focus-ring);outline-offset:6px}
+.proj-lock__err{color:var(--c-surprise);min-height:1.4em;margin-top:calc(var(--sp-2) * -1)}
+.proj-lock__actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--sp-2) var(--sp-4);margin-top:var(--sp-1)}
+.proj-lock.is-shaking .proj-lock__form{animation:proj-lock-shake calc(360ms * var(--t-scale)) var(--ease-out)}
+@keyframes proj-lock-shake{
+  0%,100%{transform:translateX(0)}
+  20%{transform:translateX(-8px)}
+  40%{transform:translateX(7px)}
+  60%{transform:translateX(-5px)}
+  80%{transform:translateX(4px)}
+}
+@media (orientation:landscape) and (max-height:500px){
+  .proj-lock__form{gap:var(--sp-3);padding:var(--sp-4) var(--sp-5)}
+  .proj-lock__slot{width:42px;height:46px}
+}
+@media (prefers-reduced-motion:reduce){
+  .proj-lock__slot,.proj-lock__slot::after{transition:none}
+  .proj-lock.is-shaking .proj-lock__form{animation:none}
+}

@@ -63,7 +63,7 @@
   function birthday(v) {
     var s = str(v).trim();
     if (!s) return null;
-    var d = /^\d{4}-\d{2}-\d{2}$/.test(s) ? BDAY.util.parseDate(s) : null;
+    var d = BDAY.util.parseDate(s);
     if (!d) pending.push(['dateInvalid', { value: s }]);
     return d;
   }
@@ -103,19 +103,32 @@
     }
     return out;
   }
+  function normRotate(v) {
+    var n = num(v);
+    if (n === 270) return -90;
+    if (n === -270) return 90;
+    return n === 90 || n === -90 || n === 180 ? n : 0;
+  }
   function photos(list, p) {
+    var MAX_PHOTOS = 60;
     var src = (Array.isArray(list) ? list : []).map(function (e) {
-      if (typeof e === 'string') return { src: e.trim(), caption: '' };
-      return e && typeof e === 'object' ? { src: str(e.src).trim(), caption: str(e.caption).trim() } : null;
+      if (typeof e === 'string') return { src: e.trim(), caption: '', date: '', look: '', rotate: 0 };
+      return e && typeof e === 'object' ? {
+        src: str(e.src).trim(),
+        caption: str(e.caption).trim(),
+        date: str(e.date).trim(),
+        look: str(e.look).trim(),
+        rotate: normRotate(e.rotate)
+      } : null;
     }).filter(function (e) { return e && e.src; });
-    var n = p.photos != null ? Math.max(0, Math.min(12, p.photos)) : null;
+    var n = p.photos != null ? Math.max(0, Math.min(MAX_PHOTOS, p.photos)) : null;
     if (p.shapes) return shapes(n === null ? 8 : n);
     if (n !== null) {
       var cyc = [];
       for (var i = 0; i < n && src.length; i++) cyc.push(src[i % src.length]);
       src = cyc;
     }
-    if (src.length > 12) { pending.push(['tooManyPhotos', {}]); src = src.slice(0, 12); }
+    if (src.length > MAX_PHOTOS) { pending.push(['tooManyPhotos', {}]); src = src.slice(0, MAX_PHOTOS); }
     return src;
   }
   function music(m, p) {
@@ -193,6 +206,7 @@
     }, null);
     out.candles = safe(function () { return candles(out.age, p.candles != null ? p.candles : r.candles); }, candles(null, 5));
     out.photos = safe(function () { return photos(r.photos, p); }, []);
+    out.photosPasscode = safe(function () { return str(r.photosPasscode).trim(); }, '');
     out.music = safe(function () { return music(r.music, p); }, music({}, {}));
     var msg = safe(function () { return message(r.message, p.lines); }, { lines: [], cards: [] });
     out.lines = msg.lines;
@@ -291,7 +305,8 @@
      decodes one slide ahead into its own two slots. */
   var items = [], portraitItem = null;
   function loadItem(e, noteKey) {
-    var it = { src: e.src, caption: e.caption || '', status: 'loading', entry: null, fail: noop };
+    var it = { src: e.src, caption: e.caption || '', date: e.date || '', look: e.look || '', rotate: e.rotate || 0,
+      status: 'loading', entry: null, fail: noop };
     it.promise = new Promise(function (resolve) {
       var img = new Image();
       var fail = function () {
@@ -306,7 +321,8 @@
         if (it.status !== 'loading') { resolve(); return; }
         if (!w || !h) { fail(); return; }
         it.status = 'ok';
-        it.entry = { src: e.src, caption: it.caption, w: w, h: h, ratio: w / h };
+        it.entry = { src: e.src, caption: it.caption, date: it.date, look: it.look, rotate: it.rotate,
+          w: w, h: h, ratio: w / h };
         resolve();
       };
       img.onerror = function () { img.onload = img.onerror = null; img = null; fail(); };

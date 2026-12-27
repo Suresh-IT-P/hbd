@@ -5,12 +5,14 @@
    Every frame is centred on one optical axis and the projector never moves: a shorter frame, a longer beam. */
 (function (BDAY) {
   'use strict';
-  var MIN_R = 9 / 16, MAX_R = 21 / 9, TITLE_R = 4 / 3, STEP = 'proj-caption--step';
+  var MIN_R = 9 / 21, MAX_R = 21 / 9, TITLE_R = 4 / 3, STEP = 'proj-caption--step';
   var LENS_Y = 9 / 80, LENS_W = 21 / 160; /* where the beam leaves the projector art (viewBox 160 × 80) */
   var wall, title, star, portrait, nameEl, slots = [], hit, beam, machine, lens;
-  var cap, counter, row, next, cake, back, skip;
-  var k = 0, shown = null, changing = false, keepId = 0, capTok = 0, settled = false;
+  var cap, metaEl, dateEl, counter, zoomBtn, progEl, progFill, row, next, cake, back, skip;
+  var lockEl, lockForm, lockLabel, lockSlots, lockInput, lockDots = [], lockErr, lockUnlock, lockSkip;
+  var k = 0, curEntry = null, shown = null, changing = false, keepId = 0, capTok = 0, settled = false;
   var geo = null, fit = {}, dust = [], dustW = -1;
+  var unlocked = false, locked = false, autoId = 0;
 
   function U() { return BDAY.util; }
   /* lines read as one announcement: a full stop between them, unless a line already ends a sentence */
@@ -20,6 +22,8 @@
     }).join(' ');
   }
   function count() { return BDAY.photos.count(); }
+  function passcode() { return String((BDAY.cfg && BDAY.cfg.photosPasscode) || '').trim(); }
+  function needsLock() { return !!passcode() && !unlocked; }
   function controls() { return [next, cake, back, skip]; }
   function clampR(r) { return r > 0 && isFinite(r) ? Math.min(MAX_R, Math.max(MIN_R, r)) : 16 / 9; }
   function noop() {}
@@ -64,6 +68,18 @@
       if (s && out.indexOf(s) < 0) out.push(s);
     });
     return out;
+  }
+  function dateTexts() {
+    var out = [];
+    (BDAY.cfg.photos || []).forEach(function (p) {
+      if (p.date && out.indexOf(p.date) < 0) out.push(p.date);
+    });
+    return out;
+  }
+  function effRatio(e) {
+    var r = e && e.ratio;
+    if (e && (e.rotate === 90 || e.rotate === -90)) r = r > 0 ? 1 / r : 1;
+    return clampR(r);
   }
   function lines(el) {
     var cs = getComputedStyle(el), lh = parseFloat(cs.lineHeight);
@@ -113,13 +129,26 @@
     c.style.visibility = 'hidden';
     ctx.ui.appendChild(c);
     try {
-      var cc = c.querySelector('.proj-caption'), cn = c.querySelector('.counter'), r = c.querySelector('.proj-row');
+      var cc = c.querySelector('.proj-caption'), mm = c.querySelector('.proj-meta'), dd = c.querySelector('.proj-date'),
+        cn = c.querySelector('.counter'), zb = c.querySelector('.proj-zoom-btn'),
+        pr = c.querySelector('.proj-progress'), r = c.querySelector('.proj-row');
       var ctl = { next: c.querySelector('.proj-next'), cake: c.querySelector('.proj-cake'), back: c.querySelector('.proj-back'),
         skip: c.querySelector('.proj-skip') };
-      var tallest = '', th = 0;
+      var tallest = '', th = 0, tallDate = '', dh = 0;
       out.grid = plan(r, ctl, count() >= 4);
       grid(r, out.grid);
       Object.keys(ctl).forEach(function (k) { ctl[k].removeAttribute('hidden'); });
+      if (mm) mm.removeAttribute('hidden');
+      if (zb) zb.removeAttribute('hidden');
+      if (dd) {
+        dd.removeAttribute('hidden');
+        dateTexts().forEach(function (s) {
+          dd.textContent = s;
+          var h = dd.getBoundingClientRect().height;
+          if (h > dh) { dh = h; tallDate = s; }
+        });
+        if (tallDate) dd.textContent = tallDate; else dd.setAttribute('hidden', '');
+      }
       fit = {};
       cc.removeAttribute('hidden');
       captionTexts().forEach(function (s) {
@@ -131,7 +160,9 @@
         if (h > th) { th = h; tallest = s; }
       });
       if (tallest) { cc.textContent = tallest; cc.classList.toggle(STEP, fit[tallest]); } else cc.setAttribute('hidden', '');
-      if (BDAY.ui.fill(cn, 'projector.counter', { n: 12, total: 12 }, { n: 'b' })) cn.removeAttribute('hidden');
+      var maxN = Math.max(12, count());
+      if (BDAY.ui.fill(cn, 'projector.counter', { n: maxN, total: maxN }, { n: 'b' })) cn.removeAttribute('hidden');
+      if (pr) pr.removeAttribute('hidden');
       /* the grid's tracks are fixed, so this is the dock's tallest state whichever controls are showing */
       var d = c.getBoundingClientRect();
       out.h = d.height; out.top = d.top; out.left = d.left; out.width = d.width;
@@ -140,24 +171,24 @@
     return out;
   }
   function layout(ctx) {
-    var W = window.innerWidth || 390, H = window.innerHeight || 844, m = measure(ctx), gap = W >= 600 ? 24 : 16;
+    var W = window.innerWidth || 390, H = window.innerHeight || 844, m = measure(ctx), gap = W >= 600 ? 12 : 8;
     if (m.grid) grid(row, m.grid);
     var side = m.width > 0 && m.left > W * 0.45; /* landscape phones: the dock is a right-hand column */
-    wall.style.setProperty('--proj-dock', side ? 'calc(var(--sp-3) + env(safe-area-inset-bottom))' : Math.round(H - m.top + gap) + 'px');
+    wall.style.setProperty('--proj-dock', side ? 'calc(var(--sp-2) + env(safe-area-inset-bottom))' : Math.round(H - m.top + gap) + 'px');
     if (side) wall.style.setProperty('--proj-side', Math.round(W - m.left + gap) + 'px');
     else wall.style.removeProperty('--proj-side');
     var r = wall.getBoundingClientRect(), Ww = Math.max(120, r.width), Hw = Math.max(160, r.height);
-    var beamLen = Math.round(U().clamp(Hw * 0.18, 56, 120)), mw = Math.round(U().clamp(Math.min(W * 0.27, Hw * 0.28), 72, 156)), mh = mw / 2;
-    var maxW = W >= 1024 ? Math.min(Ww, 960, W * 0.7) : Ww;
-    var below = mh * (1 - LENS_Y), maxH = Math.min(Hw - beamLen - below, H * (W < 600 ? 0.48 : 0.6));
+    var beamLen = Math.round(U().clamp(Hw * 0.048, 18, 34)), mw = Math.round(U().clamp(Math.min(W * 0.16, Hw * 0.125), 50, 86)), mh = mw / 2;
+    var maxW = W >= 1024 ? Math.min(Ww, 1180, W * 0.88) : Ww;
+    var below = mh * (1 - LENS_Y), maxH = Math.max(120, Hw - beamLen - below);
     var hmax = 0;
-    [TITLE_R].concat(BDAY.photos.list().map(function (e) { return clampR(e.ratio); })).forEach(function (q) {
+    [TITLE_R].concat(BDAY.photos.list().map(effRatio)).forEach(function (q) {
       hmax = Math.max(hmax, Math.min(maxW / q, maxH));
     });
-    /* the optical centre is fixed: the tallest frame leaves beamLen of beam; a shorter one, a longer beam */
+    /* the optical centre is fixed: the tallest frame fills the wall cleanly down to a compact beam & projector */
     var top0 = Math.max(0, (Hw - hmax - beamLen - below) / 2), cy = top0 + hmax / 2, lensY = top0 + hmax + beamLen;
     geo = { Ww: Ww, Hw: Hw, left: r.left, top: r.top, maxW: maxW, cy: cy, lensY: lensY, mw: mw, mh: mh,
-      hcap: Math.min(maxH, 2 * cy, 2 * (lensY - 56 - cy)) };
+      hcap: Math.min(maxH, 2 * cy, 2 * (lensY - beamLen - cy)) };
     machine.style.width = mw + 'px';
     machine.style.top = Math.round(lensY - mh * LENS_Y) + 'px';
   }
@@ -195,6 +226,16 @@
     geo.L = geo.lensY - geo.bottom;
     beam.style.top = (geo.bottom - 3).toFixed(1) + 'px';
     beam.style.height = (geo.L + 3).toFixed(1) + 'px';
+    var sl = f === title ? null : slotFor(f);
+    if (sl && sl.img) {
+      if (sl.rotate === 90 || sl.rotate === -90) {
+        sl.img.style.width = b.h.toFixed(1) + 'px';
+        sl.img.style.height = b.w.toFixed(1) + 'px';
+      } else {
+        sl.img.style.width = '';
+        sl.img.style.height = '';
+      }
+    }
     if (f === title) fitName();
   }
 
@@ -221,7 +262,12 @@
       s.src = e.src;
       s.img.src = e.src;
     }
-    s.ratio = clampR(e.ratio);
+    var rot = e.rotate === 90 || e.rotate === -90 || e.rotate === 180 ? e.rotate : 0;
+    s.rotate = rot;
+    s.look = e.look || 'warm-glow';
+    s.ratio = effRatio(e);
+    s.el.setAttribute('data-look', s.look);
+    if (rot) s.el.setAttribute('data-rotate', String(rot)); else s.el.removeAttribute('data-rotate');
     var dec = s.img.decode ? s.img.decode().then(noop, noop) : Promise.resolve();
     return Promise.race([dec, ctx.wait(400)]);
   }
@@ -245,27 +291,81 @@
     if (entering || lost || a === next || a === cake) BDAY.ui.show(primary, { focus: true });
   }
   function counterFor(N) {
-    if (k === 0) { counter.setAttribute('hidden', ''); return ''; }
+    if (k === 0) {
+      counter.setAttribute('hidden', '');
+      if (zoomBtn) zoomBtn.setAttribute('hidden', '');
+      if (metaEl) metaEl.setAttribute('hidden', '');
+      if (progEl) progEl.setAttribute('hidden', '');
+      return '';
+    }
     if (!BDAY.ui.fill(counter, 'projector.counter', { n: k, total: N }, { n: 'b' })) return '';
+    if (metaEl && metaEl.hasAttribute('hidden')) BDAY.ui.show(metaEl, { rise: false });
     if (counter.hasAttribute('hidden')) BDAY.ui.show(counter, { rise: false });
+    if (zoomBtn && zoomBtn.hasAttribute('hidden')) BDAY.ui.show(zoomBtn, { rise: false });
+    if (progEl && progFill && N > 0) {
+      progFill.style.transform = 'scaleX(' + Math.min(1, k / N).toFixed(4) + ')';
+      if (progEl.hasAttribute('hidden')) BDAY.ui.show(progEl, { rise: false });
+    }
     return counter.textContent;
   }
   function hideCaption() {
     var my = ++capTok;
-    if (cap.hasAttribute('hidden')) return;
-    fade(cap, 0, 100).then(function () { if (my === capTok) cap.setAttribute('hidden', ''); });
+    if (!cap.hasAttribute('hidden')) fade(cap, 0, 100).then(function () { if (my === capTok) cap.setAttribute('hidden', ''); });
+    if (dateEl && !dateEl.hasAttribute('hidden')) fade(dateEl, 0, 100).then(function () { if (my === capTok) dateEl.setAttribute('hidden', ''); });
   }
-  function showCaption(s) {
+  function showCaption(s, d) {
     capTok++;
-    if (cap.getAnimations) cap.getAnimations().forEach(function (a) { a.cancel(); });
-    cap.style.opacity = '';
-    cap.setAttribute('hidden', '');
+    [cap, dateEl].forEach(function (n) {
+      if (!n) return;
+      if (n.getAnimations) n.getAnimations().forEach(function (a) { a.cancel(); });
+      n.style.opacity = '';
+      n.setAttribute('hidden', '');
+    });
+    if (dateEl && d) {
+      dateEl.textContent = d;
+      BDAY.ui.show(dateEl);
+    }
+    if (metaEl && metaEl.hasAttribute('hidden') && k > 0) BDAY.ui.show(metaEl, { rise: false });
     if (!s) return;
     cap.textContent = s;
     cap.classList.remove(STEP);
     BDAY.ui.show(cap);
-    if (fit[s] === undefined) fit[s] = lines(cap) > 3;
+    if (fit[s] === undefined) fit[s] = lines(cap) > 2;
     cap.classList.toggle(STEP, fit[s]);
+  }
+  /* full-screen view overlay for reading screenshots or zooming into any photo */
+  function openZoom() {
+    if (!curEntry || k < 1 || locked) return;
+    var e = curEntry, rot = e.rotate === 90 || e.rotate === -90 || e.rotate === 180 ? e.rotate : 0;
+    BDAY.ui.overlay('photo-zoom', {
+      returnTo: zoomBtn,
+      build: function (ov) {
+        ov.classList.add('overlay--photo-zoom');
+        var closeBtn = BDAY.ui.ghost('projector.fullViewClose', 'close-photo-zoom', { hidden: false });
+        closeBtn.classList.add('proj-zoom__close');
+        var img = U().el('img', { class: 'proj-zoom__img', src: e.src, alt: e.caption || BDAY.t('projector.photoAlt', { n: k, total: count() }) || '' });
+        var stage = U().el('div', { class: 'proj-zoom__stage' }, img);
+        var vw = Math.max(240, (window.innerWidth || 390) - 24);
+        var vh = Math.max(240, (window.innerHeight || 844) - 110);
+        var r = rot === 90 || rot === -90 ? 1 / (e.ratio || 1) : (e.ratio || 1);
+        var h = Math.min(vh, vw / r), w = h * r;
+        if (rot === 90 || rot === -90) {
+          img.style.width = Math.round(h) + 'px';
+          img.style.height = Math.round(w) + 'px';
+          img.style.transform = 'rotate(' + rot + 'deg)';
+        } else {
+          img.style.width = Math.round(w) + 'px';
+          img.style.height = Math.round(h) + 'px';
+          if (rot === 180) img.style.transform = 'rotate(180deg)';
+        }
+        var capZ = e.caption ? U().el('p', { class: 'caption proj-zoom__cap', text: e.caption }) : null;
+        var wrap = U().el('div', { class: 'proj-zoom__wrap' }, closeBtn, stage, capZ);
+        ov.appendChild(wrap);
+        wrap.addEventListener('click', function (ev) {
+          if (ev.target === wrap || ev.target === stage) BDAY.ui.overlay.close();
+        });
+      }
+    });
   }
 
   /* ---- one slide change: 450 ms busy, kachunk, a 150 ms dark frame (beam at 60 %), swap, 250 ms fade-up,
@@ -281,6 +381,7 @@
     });
   }
   function go(ctx, d) {
+    if (locked) return;
     var to = k + d;
     if (changing || to < 0 || to > count()) return;
     changing = true;
@@ -299,22 +400,25 @@
   function swap(ctx, res, old) {
     var rd = ctx.reduced, N = count(), f = res.to ? res.slot.el : title;
     k = res.to;
+    curEntry = res.to ? res.e : null;
     place(f, res.to ? res.slot.ratio : TITLE_R);
     if (res.to) res.slot.img.alt = res.e.caption || BDAY.t('projector.photoAlt', { n: k, total: N }) || '';
-    if (old && old !== f) fade(old, 0, rd ? 200 : 0);
+    if (old && old !== f) { old.classList.remove('is-live'); fade(old, 0, rd ? 200 : 0); }
+    f.classList.remove('is-live');
+    if (res.to && !rd) { void f.offsetWidth; f.classList.add('is-live'); }
     fade(f, 1, rd ? 200 : 250);
     if (!rd) light(1, 250);
     shown = f;
     expose(f);
     ctx.phase('slide-' + k);
     state();
-    /* the counter is seen ("Photo 1 / 2") but spoken in the alt wording ("Photo 1 of 2"), then the caption */
-    var said = counterFor(N), s = k ? captionOf(res.e) : '';
-    ctx.after(200, function () { showCaption(s); });
+    /* the counter is seen ("Photo 1 / 26") but spoken in the alt wording ("Photo 1 of 26"), then the date & caption */
+    var said = counterFor(N), s = k ? captionOf(res.e) : '', d = k && res.e && res.e.date ? res.e.date : '';
+    ctx.after(200, function () { showCaption(s, d); });
     sync(ctx, false);
     if (k) said = BDAY.t('projector.photoAlt', { n: k, total: N }) || said;
     else said = [BDAY.t('projector.starring'), BDAY.cfg.name].filter(Boolean).join(' ');
-    BDAY.ui.say(spoken([said, s]));
+    BDAY.ui.say(spoken([said, d, s]));
     if (Math.abs(geo.w + geo.L - dustW) > 2 && dust.length) startDust(ctx);
     changing = false;
     prefetch(ctx);
@@ -353,12 +457,133 @@
   function quiet() {
     stopDust();
     [title, beam].concat(lens, slots.map(function (s) { return s.el; })).forEach(function (n) { cut(n, 0); });
-    controls().concat([cap, counter]).forEach(function (n) { n.setAttribute('hidden', ''); });
+    slots.forEach(function (s) { s.el.classList.remove('is-live'); });
+    controls().concat([cap, dateEl, metaEl, counter, zoomBtn, progEl]).forEach(function (n) { if (n) n.setAttribute('hidden', ''); });
+    if (hit) hit.setAttribute('hidden', '');
     expose(null);
   }
 
+  /* ---- passcode gate: protects scene 3 until the configured passcode is entered (or skipped) ---- */
+  function clearAuto(ctx) {
+    if (autoId && ctx) ctx.cancel(autoId);
+    else if (autoId) BDAY.clock.cancel(autoId);
+    autoId = 0;
+  }
+  function buildSlots(len) {
+    var n = Math.max(1, len);
+    while (lockSlots.firstChild) lockSlots.removeChild(lockSlots.firstChild);
+    lockDots = [];
+    for (var i = 0; i < n; i++) {
+      var box = U().el('span', { class: 'proj-lock__slot', 'aria-hidden': 'true' });
+      lockSlots.appendChild(box);
+      lockDots.push(box);
+    }
+    lockInput.maxLength = n;
+  }
+  function paintSlots(focused) {
+    var val = lockInput ? lockInput.value : '';
+    lockDots.forEach(function (box, i) {
+      box.classList.toggle('is-filled', i < val.length);
+      box.classList.toggle('is-active', !!focused && i === Math.min(val.length, lockDots.length - 1));
+    });
+  }
+  function resetLockUI() {
+    if (!lockEl) return;
+    if (lockInput) lockInput.value = '';
+    if (lockErr) { lockErr.textContent = ''; lockErr.setAttribute('hidden', ''); }
+    lockEl.classList.remove('is-shaking');
+    paintSlots(false);
+  }
+  function hideLockImmediate() {
+    if (!lockEl) return;
+    if (lockEl.getAnimations) lockEl.getAnimations().forEach(function (a) { a.cancel(); });
+    lockEl.style.opacity = '';
+    lockEl.setAttribute('hidden', '');
+    resetLockUI();
+  }
+  function reveal(ctx, immediate) {
+    var rd = ctx.reduced;
+    locked = false;
+    if (hit) hit.removeAttribute('hidden');
+    ctx.phase('slide-0');
+    place(title, TITLE_R);
+    expose(title);
+    state();
+    var showLight = function () { light(1, rd ? 200 : 400); };
+    var showTitle = function () {
+      fade(title, 1, rd ? 200 : 400);
+      BDAY.ui.say([BDAY.t('projector.starring'), BDAY.cfg.name].filter(Boolean).join(' '));
+      startDust(ctx);
+    };
+    var showControls = function () { sync(ctx, true); prefetch(ctx); };
+    if (immediate) {
+      ctx.at(600, showLight);
+      ctx.at(1000, showTitle);
+      ctx.at(1200, showControls);
+    } else {
+      BDAY.sfx.play('kachunk');
+      showLight();
+      ctx.after(rd ? 80 : 250, showTitle);
+      ctx.after(rd ? 160 : 450, showControls);
+    }
+  }
+  function showLock(ctx) {
+    var code = passcode();
+    locked = true;
+    ctx.phase('locked');
+    quiet();
+    if (lockEl.getAnimations) lockEl.getAnimations().forEach(function (a) { a.cancel(); });
+    lockEl.style.opacity = '';
+    buildSlots(code.length);
+    resetLockUI();
+    BDAY.ui.show(lockEl, { rise: !ctx.reduced });
+    ctx.after(ctx.reduced ? 50 : 250, function () {
+      if (!locked || !ctx.isCurrent()) return;
+      try { lockInput.focus({ preventScroll: true }); } catch (e) { try { lockInput.focus(); } catch (e2) {} }
+      paintSlots(true);
+    });
+    BDAY.ui.say(BDAY.t('projector.passcodeLabel') || 'Enter passcode');
+  }
+  function wrongPasscode(ctx) {
+    if (lockErr) {
+      var msg = BDAY.t('projector.passcodeWrong') || 'Wrong passcode. Try again.';
+      lockErr.textContent = msg;
+      lockErr.removeAttribute('hidden');
+      BDAY.ui.say(msg);
+    }
+    if (lockInput) lockInput.value = '';
+    paintSlots(document.activeElement === lockInput);
+    if (!ctx.reduced && lockEl) {
+      lockEl.classList.remove('is-shaking');
+      void lockEl.offsetWidth;
+      lockEl.classList.add('is-shaking');
+    }
+    if (lockInput && ctx.isCurrent()) {
+      try { lockInput.focus({ preventScroll: true }); } catch (e) { try { lockInput.focus(); } catch (e2) {} }
+    }
+  }
+  function checkPasscode(ctx) {
+    if (!locked || !ctx.isCurrent()) return;
+    clearAuto(ctx);
+    var code = passcode();
+    var val = (lockInput ? lockInput.value : '').trim();
+    if (val === code) {
+      unlocked = true;
+      locked = false;
+      BDAY.sfx.play('click');
+      if (lockInput && document.activeElement === lockInput) lockInput.blur();
+      fade(lockEl, 0, ctx.reduced ? 120 : 220).then(function () {
+        if (!ctx.isCurrent()) return;
+        hideLockImmediate();
+        reveal(ctx, false);
+      });
+    } else {
+      wrongPasscode(ctx);
+    }
+  }
+
   BDAY.scene('projector', {
-    phases: ['slide-0'],
+    phases: ['locked', 'slide-0'],
     entry: { action: 'projector-on', label: 'record.projectorOn', via: 'dip' },
     keys: { next: 'next-photo', prev: 'prev-photo' },
     available: function () { return BDAY.photos.count() > 0; },
@@ -381,7 +606,9 @@
       });
       slots = [0, 1].map(function () {
         var img = el('img', { class: 'proj-photo', alt: '', decoding: 'async' });
-        return { el: el('div', { class: 'proj-frame' }, img), img: img, src: '', ratio: 16 / 9 };
+        var media = el('div', { class: 'proj-media' }, img);
+        return { el: el('div', { class: 'proj-frame proj-frame--photo' }, media), media: media, img: img,
+          src: '', ratio: 16 / 9, rotate: 0, look: 'warm-glow' };
       });
       hit = el('div', { class: 'proj-hit', 'aria-hidden': 'true' });
       beam = el('div', { class: 'proj-beam', 'aria-hidden': 'true' });
@@ -391,8 +618,14 @@
       wall = el('div', { class: 'proj-wall' }, beam, title, slots[0].el, slots[1].el, hit, machine);
       root.appendChild(wall);
 
-      cap = el('p', { class: 'caption proj-caption', hidden: true });
+      dateEl = el('p', { class: 'label proj-date', hidden: true });
       counter = el('p', { class: 'counter proj-counter', hidden: true });
+      zoomBtn = ui.ghost('projector.fullView', 'zoom-photo');
+      zoomBtn.classList.add('proj-zoom-btn');
+      metaEl = el('div', { class: 'proj-meta', hidden: true }, dateEl, counter, zoomBtn);
+      cap = el('p', { class: 'caption proj-caption', hidden: true });
+      progFill = el('span', { class: 'proj-progress__fill' });
+      progEl = el('div', { class: 'proj-progress', 'aria-hidden': 'true', hidden: true }, progFill);
       next = ui.tape('projector.next', 'next-photo');
       cake = ui.tape('projector.bringCake', 'bring-cake');
       back = ui.ghost('projector.back', 'prev-photo');
@@ -400,43 +633,87 @@
       [[next, 'proj-next'], [cake, 'proj-cake'], [back, 'proj-back'], [skip, 'proj-skip']].forEach(function (p) { p[0].classList.add(p[1]); });
       /* DOM order is reading and Tab order: the tape, then Back, then Skip */
       row = el('div', { class: 'proj-row' }, next, cake, el('div', { class: 'proj-aside' }, back, skip));
-      [cap, counter, row].forEach(function (n) { ctx.dock.appendChild(n); });
+      [metaEl, cap, progEl, row].forEach(function (n) { ctx.dock.appendChild(n); });
+
+      /* passcode gate overlay inside the UI layer so inputs receive pointer events cleanly */
+      lockLabel = el('p', { class: 'proj-lock__label line', id: 'proj-lock-label' });
+      if (!ui.text(lockLabel, 'projector.passcodeLabel')) lockLabel.textContent = 'Enter the passcode to open the photos';
+      lockSlots = el('div', { class: 'proj-lock__slots', 'aria-hidden': 'true' });
+      lockInput = el('input', {
+        type: 'password',
+        inputmode: 'numeric',
+        pattern: '[0-9]*',
+        autocomplete: 'off',
+        spellcheck: 'false',
+        class: 'proj-lock__input',
+        'aria-label': BDAY.t('projector.passcodeInputAria') || 'Passcode'
+      });
+      var field = el('div', { class: 'proj-lock__field' }, lockSlots, lockInput);
+      lockErr = el('p', { class: 'proj-lock__err note', role: 'alert', 'aria-live': 'polite', hidden: true });
+      lockUnlock = ui.tape('projector.passcodeUnlock', 'unlock-photos', { hidden: false });
+      lockSkip = ui.ghost('projector.passcodeSkip', 'skip-photos', { hidden: false });
+      lockUnlock.classList.add('proj-lock__unlock');
+      lockSkip.classList.add('proj-lock__skip');
+      var lockActions = el('div', { class: 'proj-lock__actions' }, lockUnlock, lockSkip);
+      lockForm = el('form', { class: 'proj-lock__form', novalidate: true }, lockLabel, field, lockErr, lockActions);
+      lockEl = el('div', { class: 'proj-lock', role: 'region', 'aria-labelledby': 'proj-lock-label', hidden: true }, lockForm);
+      ctx.ui.appendChild(lockEl);
+
+      ctx.listen(lockForm, 'submit', function (e) {
+        e.preventDefault();
+        if (ctx.isCurrent()) checkPasscode(ctx);
+      });
+      ctx.listen(lockInput, 'input', function () {
+        var code = passcode(), max = Math.max(1, code.length);
+        var clean = String(lockInput.value || '').replace(/\D+/g, '').slice(0, max);
+        if (lockInput.value !== clean) lockInput.value = clean;
+        if (lockErr && !lockErr.hasAttribute('hidden')) { lockErr.textContent = ''; lockErr.setAttribute('hidden', ''); }
+        paintSlots(document.activeElement === lockInput);
+        clearAuto(ctx);
+        if (locked && code && clean.length === code.length && ctx.isCurrent()) {
+          autoId = ctx.after(120, function () { autoId = 0; checkPasscode(ctx); });
+        }
+      });
+      ctx.listen(lockInput, 'focus', function () { paintSlots(true); });
+      ctx.listen(lockInput, 'blur', function () { paintSlots(false); });
+      ctx.listen(lockInput, 'keydown', function (e) {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'PageUp' || e.key === 'PageDown' || e.key === ' ') {
+          e.stopPropagation();
+        }
+      });
+      ctx.listen(lockEl, 'animationend', function () { lockEl.classList.remove('is-shaking'); });
 
       /* the projection is a gesture surface only: swipe left / right or tap, each ending in the tape's own click
          (ui.swipe captures the pointer, so a drag past a narrow frame still ends, and swallows the click a mouse
          swipe leaves behind); a press on the projection never takes focus off the tape */
       ui.swipe(hit, { min: 48, onLeft: function () { ui.trigger('next-photo'); }, onRight: function () { ui.trigger('prev-photo'); } });
-      ctx.listen(hit, 'click', function () { if (ctx.isCurrent()) ui.trigger('next-photo'); });
+      ctx.listen(hit, 'click', function () { if (ctx.isCurrent() && !locked) ui.trigger('next-photo'); });
       ctx.listen(hit, 'mousedown', function (e) { e.preventDefault(); });
       ui.onAction('projector-on', function () { BDAY.sfx.play('kachunk'); });
+      ctx.action('zoom-photo', openZoom);
+      ui.onAction('close-photo-zoom', function () { BDAY.ui.overlay.close(); });
+      ctx.action('unlock-photos', function () { checkPasscode(ctx); });
       ctx.action('next-photo', function () { go(ctx, 1); });
       ctx.action('prev-photo', function () { go(ctx, -1); });
       ctx.action('bring-cake', function () { ctx.next(); });
-      ctx.action('skip-photos', function () { ctx.next(); });
+      ctx.action('skip-photos', function () { clearAuto(ctx); ctx.next(); });
       BDAY.photos.ready.then(function () { settled = true; });
       state();
     },
     enter: function (ctx) {
-      var rd = ctx.reduced;
       k = 0; changing = false; shown = title;
-      if (ctx.entry.trigger !== 'projector-on') BDAY.sfx.play('kachunk');
+      if (ctx.entry.trigger !== 'projector-on' && !needsLock()) BDAY.sfx.play('kachunk');
       BDAY.room.cue('house');
       quiet();
       layout(ctx);
       place(title, TITLE_R);
-      expose(title);
       state();
       ctx.on(BDAY, 'fonts:late', function () { layout(ctx); place(shown, shown === title ? TITLE_R : slotFor(shown).ratio); });
       ctx.on(BDAY, 'reduced', function (d) { if (d && d.on) stopDust(); });
-      ctx.at(600, function () { light(1, rd ? 200 : 400); });
-      ctx.at(1000, function () {
-        fade(title, 1, rd ? 200 : 400);
-        BDAY.ui.say([BDAY.t('projector.starring'), BDAY.cfg.name].filter(Boolean).join(' '));
-        startDust(ctx);
-      });
-      ctx.at(1200, function () { sync(ctx, true); prefetch(ctx); });
+      if (needsLock()) showLock(ctx);
+      else { hideLockImmediate(); reveal(ctx, true); }
     },
-    exit: function () { stopDust(); changing = false; },
+    exit: function () { clearAuto(); stopDust(); changing = false; locked = false; },
     resize: function (ctx) {
       if (!geo) return;
       layout(ctx);
@@ -444,9 +721,15 @@
       if (dust.length) startDust(ctx);
     },
     reset: function () {
-      k = 0; changing = false; shown = null; geo = null;
+      clearAuto();
+      k = 0; curEntry = null; changing = false; shown = null; geo = null; unlocked = false; locked = false;
+      hideLockImmediate();
       quiet();
-      slots.forEach(function (s) { s.img.removeAttribute('src'); s.src = ''; s.img.alt = ''; });
+      slots.forEach(function (s) {
+        s.img.removeAttribute('src'); s.img.style.width = ''; s.img.style.height = ''; s.img.alt = '';
+        s.el.removeAttribute('data-look'); s.el.removeAttribute('data-rotate'); s.el.classList.remove('is-live');
+        s.src = ''; s.rotate = 0; s.look = 'warm-glow';
+      });
       state();
     }
   });

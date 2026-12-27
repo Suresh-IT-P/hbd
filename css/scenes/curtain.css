@@ -33,18 +33,77 @@
 .scene-ui--curtain .curtain-gaffers{gap:var(--sp-4) var(--sp-5)}
 @media (min-width:760px){ .scene-ui--curtain .curtain-acts{gap:var(--sp-5)} }   /* wider tapes tilt further at their ends */
 
-/* short portrait phones (360 × 640): the bill and the ways forward close up so the ghost light keeps its room */
+/* ---- floating hearts on "Yes" ---- */
+.curtain-hearts{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.curtain-heart{
+  position:absolute;bottom:-32px;opacity:0;line-height:1;
+  animation:curtain-heart-rise 5.4s var(--ease-out) infinite;
+}
+@keyframes curtain-heart-rise{
+  0%{transform:translate3d(0, 0, 0) scale(.75);opacity:0}
+  12%{opacity:.85}
+  70%{opacity:.6}
+  100%{transform:translate3d(var(--h-drift, 0px), -108vh, 0) scale(1.15);opacity:0}
+}
+
+/* ---- romantic lifelong bond question ---- */
+.scene-ui--curtain .curtain-promise{
+  pointer-events:auto;width:min(100%, 490px);padding:var(--sp-5) var(--sp-5);border-radius:var(--r-card);
+  text-align:center;
+  background:radial-gradient(120% 100% at 50% 0%, rgba(232, 87, 123, .18), rgba(var(--rgb-midnight), .88) 62%);
+  border:1px solid rgba(232, 87, 123, .38);
+  box-shadow:var(--sh-card), 0 0 36px rgba(232, 87, 123, .22);
+}
+.curtain-promise.is-yes{
+  border-color:rgba(var(--rgb-tungsten), .5);
+  box-shadow:var(--sh-card), 0 0 48px rgba(232, 87, 123, .34), 0 0 28px rgba(var(--rgb-tungsten), .26);
+}
+.curtain-promise__ask,.curtain-promise__res{display:flex;flex-direction:column;align-items:center;gap:var(--sp-2)}
+.curtain-promise__eyebrow{color:var(--c-tungsten)}
+.curtain-promise__q{color:var(--c-wick);font-size:var(--step-1);line-height:1.34;text-wrap:balance}
+.curtain-promise__sub{color:var(--c-smoke);line-height:1.5;text-wrap:pretty}
+.curtain-promise__btns{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:center;
+  gap:var(--sp-3) var(--sp-5);margin-top:var(--sp-2);
+}
+.curtain-promise__yes{
+  filter:drop-shadow(0 6px 14px rgba(232, 87, 123, .45));
+}
+.curtain-promise__yes.is-pulse{animation:curtain-yes-pulse 520ms var(--ease-spring)}
+@keyframes curtain-yes-pulse{
+  0%{transform:rotate(-2deg) scale(1)}
+  45%{transform:rotate(-2deg) scale(1.09)}
+  100%{transform:rotate(-2deg) scale(1)}
+}
+.curtain-promise__note{color:var(--c-surprise);margin-top:var(--sp-1);text-wrap:balance}
+.curtain-promise__res-title{color:var(--c-wick);font-size:var(--step-2);line-height:1.2}
+.curtain-promise__res-body{color:var(--c-wick);text-wrap:balance}
+.curtain-promise__res-sign{color:var(--c-tungsten);margin-top:var(--sp-1)}
+
+/* ---- short portrait phones (360 × 640): keep everything readable above the fold ---- */
 @media (orientation:portrait) and (max-height:700px){
   .scene-ui--curtain .dock > .curtain-bill{gap:var(--sp-2)}
   .scene-ui--curtain .curtain-bill > .curtain-title{margin:var(--sp-1) 0 var(--sp-2)}
+  .scene-ui--curtain .curtain-promise{padding:var(--sp-3) var(--sp-4)}
+  .curtain-promise__q{font-size:var(--step-0)}
+  .curtain-promise__sub{font-size:var(--step--2);line-height:1.4}
+  .curtain-promise__res-body{font-size:var(--step--1);line-height:1.4}
   .scene-ui--curtain .curtain-acts{gap:var(--sp-3);margin-top:0}
   .scene-ui--curtain .curtain-gaffers{row-gap:var(--sp-3)}
 }
 
-/* landscape phones: the lamp stands in the left 30 %; the bill and the ways forward share the rest, side by side */
+.scene-ui--curtain .curtain-side{display:flex;flex-direction:column;align-items:center;gap:var(--sp-3);width:100%;max-width:490px}
+/* landscape phones: the lamp stands in the left 25 %; the bill and the side column share the rest */
 @media (orientation:landscape) and (max-height:500px){
   .scene-ui--curtain{--curtain-lamp-share:25%;--curtain-acts-share:50%}
   .scene-ui--curtain .dock{left:var(--curtain-lamp-share);width:auto;flex-direction:row;align-items:center;gap:var(--sp-5)}
   .scene-ui--curtain .dock > .curtain-bill{flex:1 1 0;min-width:0}
-  .scene-ui--curtain .curtain-acts{flex:0 0 var(--curtain-acts-share);min-width:0;margin-top:0}   /* its share is held before the controls arrive */
+  .scene-ui--curtain .curtain-side{flex:0 0 var(--curtain-acts-share);min-width:0;max-width:none;gap:var(--sp-2)}
+  .scene-ui--curtain .curtain-promise{width:100%;padding:var(--sp-3) var(--sp-4)}
+  .scene-ui--curtain .curtain-acts{width:100%;margin-top:0;gap:var(--sp-2)}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .curtain-heart{animation:none;display:none}
+  .curtain-promise__yes.is-pulse{animation:none}
 }
