@@ -1,0 +1,87 @@
+/* css/stickers.css · live transparent Milk & Mocha stickers from assets/GIF/
+   No solid boxes, no extra pill buttons — blends smoothly into the dark room with a warm glow. */
+.stickers-layer{
+  position:fixed;inset:0;z-index:35;pointer-events:none;overflow:hidden;
+  transition:opacity var(--t-base) var(--ease-out);
+}
+html[data-overlay] .stickers-layer{opacity:0;visibility:hidden}
+
+.stickers-stage{
+  position:absolute;bottom:max(10px, env(safe-area-inset-bottom));left:0;
+  display:flex;flex-direction:column;align-items:center;
+  transform:translate3d(12px, 0, 0);
+  transition:transform var(--sticker-move-ms, 1800ms) var(--ease-inout);
+  pointer-events:none;
+}
+
+.stickers-bubble{
+  position:relative;margin-bottom:4px;padding:4px 12px;border-radius:999px;
+  background:rgba(var(--rgb-wick), .95);color:var(--c-ink);
+  font:700 12px/1.2 var(--font-hand);font-variation-settings:var(--hand-axes);
+  white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.48), 0 0 12px rgba(232,87,123,.25);
+  opacity:0;transform:translateY(6px) scale(.86);pointer-events:none;
+  transition:opacity 200ms var(--ease-out), transform 220ms var(--ease-spring);
+}
+.stickers-bubble::after{
+  content:"";position:absolute;left:50%;bottom:-4px;width:8px;height:8px;
+  background:rgba(var(--rgb-wick), .95);transform:translateX(-50%) rotate(45deg);
+}
+.stickers-bubble.is-on{opacity:1;transform:translateY(0) scale(1)}
+
+.stickers-btn{
+  position:relative;display:flex;align-items:flex-end;justify-content:center;
+  padding:0;margin:0;border:0;background:none;cursor:pointer;border-radius:20px;
+  pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+  filter:drop-shadow(0 8px 16px rgba(0,0,0,.6)) drop-shadow(0 0 18px rgba(232,87,123,.24));
+  transition:transform 260ms var(--ease-spring), filter 300ms var(--ease-out);
+}
+.stickers-btn:hover{transform:translateY(-3px) scale(1.03)}
+.stickers-btn:active{transform:scale(.95)}
+.stickers-btn:focus-visible{outline:var(--focus-ring);outline-offset:4px}
+
+.stickers-img{
+  display:block;width:92px;height:92px;object-fit:contain;background:transparent;
+  pointer-events:none;transition:opacity 240ms var(--ease-out), transform 300ms var(--ease-spring);
+}
+.stickers-img.is-swap{opacity:0;transform:scale(.9)}
+
+/* hero sizing on the locked countdown screen */
+.stickers-layer[data-hero="true"] .stickers-img{width:130px;height:130px}
+.stickers-layer[data-hero="true"] .stickers-stage{bottom:max(14px, env(safe-area-inset-bottom))}
+.stickers-layer[data-hero="true"] .stickers-btn{
+  filter:drop-shadow(0 10px 20px rgba(0,0,0,.62)) drop-shadow(0 0 26px rgba(232,87,123,.32));
+}
+
+/* gentle ambient float */
+.stickers-btn{animation:sticker-float 3.4s var(--ease-inout) infinite}
+@keyframes sticker-float{0%,100%{translate:0 0}50%{translate:0 -5px}}
+
+/* floating hearts on tap / celebration */
+.stickers-fx{position:absolute;inset:-46px -22px 0 -22px;pointer-events:none;overflow:visible}
+.stickers-heart{
+  position:absolute;bottom:55%;font-size:16px;line-height:1;opacity:0;
+  filter:drop-shadow(0 2px 6px rgba(232,87,123,.5));
+  animation:sticker-heart-up 1.65s var(--ease-out) forwards;
+}
+@keyframes sticker-heart-up{
+  0%{opacity:0;transform:translate3d(0, 8px, 0) scale(.45)}
+  20%{opacity:1;transform:translate3d(var(--sx, 0px), -10px, 0) scale(1.08)}
+  100%{opacity:0;transform:translate3d(calc(var(--sx, 0px) * 1.4), -64px, 0) scale(.85)}
+}
+
+@media (min-width:760px){
+  .stickers-img{width:124px;height:124px}
+  .stickers-layer[data-hero="true"] .stickers-img{width:154px;height:154px}
+  .stickers-bubble{font-size:13px;padding:5px 14px}
+}
+@media (max-width:599px){
+  .stickers-img{width:74px;height:74px}
+  .stickers-layer[data-hero="true"] .stickers-img{width:118px;height:118px}
+}
+@media (orientation:landscape) and (max-height:500px){
+  .stickers-img,.stickers-layer[data-hero="true"] .stickers-img{width:64px;height:64px}
+}
+@media (prefers-reduced-motion:reduce){
+  .stickers-stage,.stickers-btn,.stickers-img{animation:none !important;transition:none !important}
+  .stickers-heart{display:none}
+}

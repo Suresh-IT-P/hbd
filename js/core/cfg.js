@@ -207,6 +207,11 @@
     out.candles = safe(function () { return candles(out.age, p.candles != null ? p.candles : r.candles); }, candles(null, 5));
     out.photos = safe(function () { return photos(r.photos, p); }, []);
     out.photosPasscode = safe(function () { return str(r.photosPasscode).trim(); }, '');
+    out.bearStickers = safe(function () {
+      return (Array.isArray(r.bearStickers) ? r.bearStickers : [])
+        .map(function (s) { return str(s).trim(); })
+        .filter(Boolean);
+    }, []);
     out.music = safe(function () { return music(r.music, p); }, music({}, {}));
     var msg = safe(function () { return message(r.message, p.lines); }, { lines: [], cards: [] });
     out.lines = msg.lines;

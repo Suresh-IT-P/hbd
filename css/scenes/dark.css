@@ -65,11 +65,70 @@
   right:calc(100vw - var(--dark-cord-x) - var(--dark-flag-inset) - var(--dark-bead-w) / 2)}
 .scene-ui--dark .dark-cord__bead svg,.scene-ui--dark .dark-coil svg{display:block;width:100%;height:100%;overflow:visible}
 
-/* locked: the cord is coiled and tied up at the wire, out of reach, so the lock copy may take the full
-   measure (a count of many days stays on one line on a 360 px phone) */
-.scene-ui--dark .dark-script--lock{width:min(var(--measure), calc(100% - 2 * var(--dark-script-x)))}
+/* ---- locked countdown: romantic glowing centerpiece card + 4 live tiles + bear activity pills ---- */
+.dark-sky{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.dark-star{
+  position:absolute;width:3px;height:3px;border-radius:50%;background:var(--c-wick);
+  box-shadow:0 0 8px rgba(var(--rgb-tungsten), .85);opacity:.25;
+  animation:dark-twinkle 3s var(--ease-inout) infinite;
+}
+.dark-float-heart{
+  position:absolute;bottom:-24px;color:rgba(232, 87, 123, .42);opacity:0;line-height:1;
+  animation:dark-heart-drift 8s var(--ease-out) infinite;
+}
+@keyframes dark-twinkle{0%,100%{opacity:.15;transform:scale(.8)}50%{opacity:.95;transform:scale(1.35)}}
+@keyframes dark-heart-drift{
+  0%{opacity:0;transform:translate3d(0, 0, 0) scale(.8)}
+  15%{opacity:.7}
+  80%{opacity:.35}
+  100%{opacity:0;transform:translate3d(var(--df-drift, 0px), -105vh, 0) scale(1.15)}
+}
+
+.scene-ui--dark .dark-lock{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  padding:calc(var(--chrome-h) + env(safe-area-inset-top) + 18px) var(--gutter) 148px;
+  pointer-events:none;
+}
+.scene-ui--dark .dark-lock__card{
+  pointer-events:auto;width:min(100%, 460px);display:flex;flex-direction:column;align-items:center;
+  gap:var(--sp-3);padding:var(--sp-5) var(--sp-5);border-radius:20px;text-align:center;
+  background:radial-gradient(120% 95% at 50% 0%, rgba(232, 87, 123, .17), rgba(var(--rgb-tungsten), .06) 45%, rgba(var(--rgb-midnight), .86) 80%);
+  border:1px solid rgba(232, 87, 123, .34);
+  box-shadow:var(--sh-card), 0 0 46px rgba(232, 87, 123, .16), inset 0 1px 0 rgba(var(--rgb-wick), .12);
+}
+.scene-ui--dark .dark-lock__slug{color:var(--c-smoke);font-size:var(--step--2);letter-spacing:var(--track-caps)}
+.scene-ui--dark .dark-lock__lead{
+  font:700 var(--step-2)/1.18 var(--font-hand);font-variation-settings:var(--hand-axes);
+  color:var(--c-wick);text-shadow:0 0 22px rgba(232, 87, 123, .35);
+}
+.scene-ui--dark .dark-lock__line{color:var(--c-wick);opacity:.92;text-wrap:balance;font-size:var(--step--1)}
+
+.dark-tiles{display:grid;grid-template-columns:repeat(4, minmax(58px, 1fr));gap:10px;width:100%;max-width:360px;margin:var(--sp-2) 0}
+.dark-tile{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  padding:12px 6px 10px;border-radius:12px;
+  background:linear-gradient(180deg, rgba(var(--rgb-wick), .08), rgba(var(--rgb-midnight), .72));
+  border:1px solid rgba(var(--rgb-tungsten), .32);
+  box-shadow:inset 0 1px 0 rgba(var(--rgb-wick), .14), 0 8px 18px rgba(0,0,0,.38);
+}
+.dark-tile__num{
+  font:700 clamp(1.35rem, 4.5vw, 1.9rem)/1 var(--font-script);color:var(--c-tungsten);
+  font-variant-numeric:tabular-nums;text-shadow:0 0 14px rgba(var(--rgb-tungsten), .45);
+}
+.dark-tile__lbl{font:400 10px/1 var(--font-script);letter-spacing:.14em;color:var(--c-smoke)}
+.scene-ui--dark .dark-lock__hint{font-size:var(--step--2);opacity:.85}
+
 .scene-ui--dark .dark-coil{position:absolute;left:calc(var(--dark-cord-x) - var(--dark-coil-w) / 2);
   top:calc(env(safe-area-inset-top) + var(--dark-wire-y));width:var(--dark-coil-w);height:var(--dark-coil-h);color:var(--c-smoke)}
+
+@media (max-height:700px){
+  .scene-ui--dark .dark-lock{padding-top:calc(var(--chrome-h) + 14px);padding-bottom:132px}
+  .scene-ui--dark .dark-lock__card{gap:var(--sp-2);padding:var(--sp-4)}
+  .dark-tile{padding:9px 4px 8px}
+}
+@media (prefers-reduced-motion:reduce){
+  .dark-star,.dark-float-heart{animation:none;opacity:.2}
+}
 
 /* ---- wide: the diagonal (words upper left, the pull lower right); the flag centres on the cord ---- */
 @media (min-width:760px){

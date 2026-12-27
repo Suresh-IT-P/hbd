@@ -167,6 +167,38 @@
     if (!c) return;
     if (fade && !R.hint.hidden) BDAY.ui.hide(R.hint, { fade: fade }).then(c); else c();
   }
+  function pad2(n) { n = Math.max(0, Math.floor(+n || 0)); return (n < 10 ? '0' : '') + n; }
+  function buildSky(root) {
+    if (!root || R.sky) return;
+    var el = U().el, sky = el('div', { class: 'dark-sky', 'aria-hidden': 'true', hidden: true });
+    var rnd = U().rng(20270330);
+    for (var i = 0; i < 20; i++) {
+      sky.appendChild(el('span', {
+        class: 'dark-star',
+        style: { left: (4 + rnd() * 92).toFixed(1) + '%', top: (6 + rnd() * 84).toFixed(1) + '%',
+          animationDelay: (rnd() * 3.5).toFixed(2) + 's', animationDuration: (2.2 + rnd() * 2.4).toFixed(2) + 's' }
+      }));
+    }
+    var hearts = ['♥', '♡', '♥', '✦'];
+    for (var j = 0; j < 10; j++) {
+      sky.appendChild(el('span', {
+        class: 'dark-float-heart',
+        text: hearts[j % hearts.length],
+        style: { left: (6 + rnd() * 88).toFixed(1) + '%', fontSize: (11 + rnd() * 11).toFixed(0) + 'px',
+          animationDelay: (rnd() * 6).toFixed(2) + 's', animationDuration: (6.5 + rnd() * 4.5).toFixed(2) + 's',
+          '--df-drift': ((rnd() - 0.5) * 44).toFixed(0) + 'px' }
+      }));
+    }
+    root.appendChild(sky);
+    R.sky = sky;
+  }
+  function paintTiles(p) {
+    if (!R.tileNums || !p) return;
+    R.tileNums.days.textContent = String(p.days);
+    R.tileNums.h.textContent = pad2(p.h);
+    R.tileNums.m.textContent = pad2(p.m);
+    R.tileNums.s.textContent = pad2(p.s);
+  }
   function locked(ctx) {
     ctx.phase('locked');
     BDAY.ui.chrome.mode('off');
@@ -176,12 +208,13 @@
     R.hang.hidden = true;
     R.cord.hidden = true;
     R.coil.hidden = false;
-    var lines = [R.lslug, R.llead, R.lline, R.count, R.lhint];
-    lineUp(lines, 300);
+    if (R.sky) R.sky.hidden = false;
+    var lines = [R.lslug, R.llead, R.lline, R.tiles, R.lhint];
+    lineUp(lines, 240);
     U().animate(R.coil, [{ opacity: 0 }, { opacity: 1 }], { ms: 600, reduced: 'run', fill: 'backwards' });
     ctx.after(1200, function () { speak([R.llead, R.lline, R.lhint]); });
     S.stopCount = BDAY.countdown.run({
-      onTick: function (txt) { R.count.textContent = txt; },
+      onTick: function (txt, p) { R.count.textContent = txt; paintTiles(p); },
       onZero: function () { ctx.after(600, function () { unlock(ctx); }); }
     });
   }
@@ -189,6 +222,7 @@
   function unlock(ctx) {
     if (ctx.phase() !== 'locked') return;
     stopCount();
+    if (R.sky) R.sky.hidden = true;
     fillOpen();
     R.open.hidden = false;
     R.cord.hidden = false;
@@ -303,12 +337,22 @@
       R.lead = el('p', { class: 'line line--lead' });
       R.line = el('p', { class: 'line' });
       R.open = el('div', { class: 'dark-script' }, R.slug, R.lead, R.line);
-      R.lslug = el('p', { class: 'slugline' });
-      R.llead = el('p', { class: 'line line--lead' });
-      R.lline = el('p', { class: 'line' });
-      R.count = el('p', { class: 'big-count', role: 'timer' });
-      R.lhint = el('p', { class: 'direction' });
-      R.lock = el('div', { class: 'dark-script dark-script--lock', hidden: true }, R.lslug, R.llead, R.lline, R.count, R.lhint);
+      buildSky(root);
+      R.lslug = el('p', { class: 'slugline dark-lock__slug' });
+      R.llead = el('p', { class: 'line line--lead dark-lock__lead' });
+      R.lline = el('p', { class: 'line dark-lock__line' });
+      R.count = el('p', { class: 'sr-only', role: 'timer' });
+      R.tileNums = {};
+      var makeTile = function (key, label) {
+        var num = el('span', { class: 'dark-tile__num', text: '00' });
+        R.tileNums[key] = num;
+        return el('div', { class: 'dark-tile' }, num, el('span', { class: 'dark-tile__lbl', text: label }));
+      };
+      R.tiles = el('div', { class: 'dark-tiles', 'aria-hidden': 'true' },
+        makeTile('days', 'DAYS'), makeTile('h', 'HRS'), makeTile('m', 'MIN'), makeTile('s', 'SEC'));
+      R.lhint = el('p', { class: 'direction dark-lock__hint' });
+      var lockCard = el('div', { class: 'dark-lock__card' }, R.lslug, R.llead, R.lline, R.tiles, R.count, R.lhint);
+      R.lock = el('div', { class: 'dark-lock', hidden: true }, lockCard);
       /* the cord: one button (the tape flag + the brass bead); the string hangs from the wire above it */
       var word = BDAY.t('dark.cordLabel'), aria = BDAY.t('dark.cordAria');
       R.label = el('span', { class: 'dark-cord__label', text: word === null ? '→' : word });
@@ -390,6 +434,7 @@
       R.coil.hidden = true;
       R.open.hidden = false;
       R.lock.hidden = true;
+      if (R.sky) R.sky.hidden = true;
       [R.hint, R.dir, R.tape].forEach(function (n) { n.hidden = true; });
     },
     /* deep links: the room as the pull leaves it (lights on, the script gone, the cord spent) */
@@ -399,6 +444,7 @@
       spend();
       R.open.hidden = true;
       R.hang.classList.add('is-spent');
+      if (R.sky) R.sky.hidden = true;
     }
   });
 })(window.BDAY = window.BDAY || {});

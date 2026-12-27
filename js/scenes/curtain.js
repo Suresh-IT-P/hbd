@@ -230,6 +230,7 @@
     BDAY.ui.say(spoken([pResTitle.textContent, pResBody.textContent, pResSign.textContent]));
     /* warm romantic glow + confetti + gentle floating hearts */
     BDAY.room.set({ moon: 0.25, warm: 0.55, festoon: 0.45, spill: 0.45, spot: 0.7 }, { ms: ctx.reduced ? 200 : 1200 });
+    BDAY.emit('stickers', { mood: 'celebrate' });
     if (!ctx.reduced) {
       BDAY.fx.confetti({ origin: 'bottom', power: 0.85, count: 60 });
       launchHearts(ctx);
@@ -250,6 +251,7 @@
         void pYes.offsetWidth;
         pYes.classList.add('is-pulse');
       }
+      BDAY.emit('stickers', { mood: 'peek' });
       layout(ctx);
       return;
     }

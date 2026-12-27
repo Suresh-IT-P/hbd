@@ -96,6 +96,16 @@ window.BDAY_CONFIG = {
     { src: "assets/images/WhatsApp Image 2026-12-27 at 10.16.15 AM.jpeg", date: "27 Dec 2026 · 9:14 AM · Eppovume", look: "letter-crisp", caption: "Enna purinjikittu, koodave irukkuradhukku romba thanks chellow!" }
   ],
   photosPasscode: "3003", // passcode to unlock scene 3 (photos). "" = no passcode
+  bearStickers: [         // transparent animated bear stickers from assets/GIF/ ("" or [] = off)
+    "assets/GIF/milk-and-mocha (1).webp",
+    "assets/GIF/clean/hug.png",
+    "assets/GIF/clean/kiss.png",
+    "assets/GIF/milk-and-mocha.webp",
+    "assets/GIF/milk-mocha-bear-falling.webp",
+    "assets/GIF/play-fight.webp",
+    "assets/GIF/clean/choco.png",
+    "assets/GIF/clean/iloveyou.png"
+  ],
 
   /* ---------- 6. Music ----------------------------------------------------- */
   music: {

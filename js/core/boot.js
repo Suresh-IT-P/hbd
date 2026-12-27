@@ -96,6 +96,7 @@
     step(function () { BDAY.fonts.init(fontList(), 3000); });
     /* 7. scenes, the boot event, the HUD (analytics moved to 10) */
     step(function () { BDAY.director.init(); });
+    step(function () { if (BDAY.stickers) BDAY.stickers.init(); });
     step(function () { BDAY.emit('boot'); });
     if (p.debug) step(hud);
     /* 8. no flash of fallback faces that are about to arrive */
