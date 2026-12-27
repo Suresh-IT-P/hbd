@@ -32,8 +32,7 @@ window.BDAY_CONFIG = {
                          // e.g. "https://wa.me/6281234567890". "" = no button
 
   /* ---------- 3. Dates and clocks ----------------------------------------- */
-  // birthdayDate: "2027-03-30 00:01", // "YYYY-MM-DD" or "YYYY-MM-DD HH:MM" (local time)
-  birthdayDate: "", // temporarily disabled (uncomment the line above to re-enable the timer)
+  birthdayDate: "2027-03-30 00:01", // "YYYY-MM-DD" or "YYYY-MM-DD HH:MM" (local time)
                          // Before midnight of that day the page stays locked and shows
                          // a countdown. "" = never locked.
                          // Testing? Open index.html?preview to skip the lock.
